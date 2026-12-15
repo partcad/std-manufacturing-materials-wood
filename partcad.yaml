@@ -45,24 +45,55 @@ desc: Softwoods as dimensional lumber and plywood are sold in - the species grou
 #     analysis handed one as if it were would be confidently wrong.
 #   - 'thermalConductivity': along the grain it is about twice what it is
 #     across it, so again not one number.
-#   - 'mu': the tables of dry wood on dry wood give a range, 0.25 to 0.5
-#     (Engineering ToolBox, https://www.engineeringtoolbox.com/friction-coefficients-d_778.html),
-#     not a value, and the convention of the sibling catalogues is to state a
-#     friction only where the tables agree. A part made of these gets the
-#     simulator's default.
 #
 #   A part made of one of these is analysed at the implementation's own default
 #   for each of them, which is visibly a default.
+#
+# * 'mu' is EN 1995-2's design value of the static friction of softwood on
+#   softwood, planed on planed, sliding parallel to the grain, at 12 per cent
+#   moisture or less: 0.17, the same for every species. The standard (Eurocode
+#   5, part 2, for stress-laminated decks) tabulates it by how both surfaces are
+#   finished, by the direction of sliding and by moisture:
+#
+#                              perpendicular       parallel to the grain
+#                              <= 12 %   >= 16 %   <= 12 %   >= 16 %
+#     sawn on sawn               0.30      0.45      0.23      0.35
+#     planed on planed           0.20      0.40      0.17      0.30
+#     sawn on planed             0.30      0.45      0.23      0.35
+#
+#   as reproduced, with the standard named as its source, in J. R. Aira, F.
+#   Arriaga, G. Iniguez-Gonzalez and J. Crespo, 'Static and kinetic friction
+#   coefficients of Scots pine (Pinus sylvestris L.), parallel and perpendicular
+#   to grain direction', Materiales de Construccion 64 (315), e030 (2014),
+#   Table 2, doi:10.3989/mc.2014.03913. A material states one number, and its
+#   surface as sold is planed, so it states the planed one; of the two
+#   directions the lower, since a simulation of wood is most often asked
+#   whether something holds. What a face is finished as is said by the
+#   finishes below, which quote their own rows; PartCAD reads a friction from a
+#   part's material and not yet from its faces' finishes.
+#
+# * Plywood's figures are APA's - The Engineered Wood Association's Plywood
+#   Design Specification (Y510, 1997, as incorporated by reference in the US
+#   Code of Federal Regulations: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/apa.y510.1997.pdf)
+#   - for the panel the stores sell, a 23/32 in. sanded panel with faces of a
+#   Group 1 species (Douglas fir and the southern pines are both Group 1), of
+#   stress level S-2 (exterior glue, a B face), dry. Its density is the panel's
+#   approximate weight, 2.1 lb per sq. ft (Table 1), over its thickness. Its
+#   modulus is APA's E for bending, 1,800,000 psi (Table 3), which APA gives to
+#   be used with the panel's *effective* moment of inertia, 0.179 in^4 per foot
+#   of width along the face grain (Table 1), because its crossed plies carry
+#   little: stated here as the modulus a solid panel of the same thickness
+#   needs to bend as much, E x 0.179 / (23/32)^3. Across the face grain the
+#   panel is a quarter as stiff again (0.050 in^4 per foot), and a thicker or
+#   thinner panel has other figures; neither fits in one number.
 #
 # * 'color' is the species as it is sold - planed, unfinished, mostly sapwood
 #   for the pines - and is a display: approximated from The Database's own
 #   description of the wood, which is quoted beside each, and not a measurement.
 #
-# * Plywood is its veneers' species glued in crossed layers. Its density is the
-#   species', since the glue lines are a small part of a panel; it states no
-#   modulus, because crossing the grain of every other layer makes a panel
-#   stiff in both directions and as stiff as the species in neither. It claims
-#   the colour of its face veneer.
+# * Plywood is its veneers' species glued in crossed layers, and claims the
+#   colour of its face veneer. Its other figures are the panel's, not the
+#   species': see "Plywood's figures" below.
 
 # The figures each species and the plywood of it share, written once. Each is
 # the species' entry at The Wood Database, quoted to the digit it prints.
@@ -76,6 +107,15 @@ desc: Softwoods as dimensional lumber and plywood are sold in - the species grou
 {% set western_red_cedar = {"density": 370, "modulus": 7.66} %}
 {% set ponderosa_pine = {"density": 450, "modulus": 8.90} %}
 {% set eastern_white_pine = {"density": 400, "modulus": 8.55} %}
+{# A 23/32 in. sanded plywood panel, Group 1 faces, S-2, dry: APA Y510. #}
+{% set apa_thickness = 23 / 32 %}            {# in. #}
+{% set apa_weight = 2.1 %}                   {# lb/ft^2, Table 1 #}
+{% set apa_e = 1800000 %}                    {# psi, Table 3 #}
+{% set apa_i_parallel = 0.179 %}             {# in^4/ft, Table 1, stress parallel to the face grain #}
+{% set plywood_density = apa_weight / (apa_thickness / 12) * 16.01846 %}               {# lb/ft^3 to kg/m^3 #}
+{% set plywood_modulus = apa_e * 6894.757 * apa_i_parallel / apa_thickness ** 3 %}  {# psi to Pa; I of a solid 12 in. wide strip is t^3 #}
+{# The design value of static friction, planed on planed, parallel to the grain, dry: EN 1995-2. #}
+{% set planed_mu = 0.17 %}
 {# Spruce-pine-fir is the mean of its three principal species. #}
 {% set spf = [white_spruce, lodgepole_pine, balsam_fir] %}
 
@@ -123,6 +163,35 @@ colors:
       (The Wood Database). A display colour, approximated
     display: "#E9D6AE"
 
+# How a face of a board or a panel is made. Dimensional lumber is sold
+# surfaced on four sides (S4S): its long faces are planed, and its ends are
+# where it was cut to length, sawn - as is every end a part cut from it has. A
+# sanded panel's faces are sanded, and its edges sawn. The part says which face
+# is which (see //pub/std/imperial/dimensional-lumber).
+#
+# Each is drawn by a roughness that is a display, approximated, and quotes the
+# friction EN 1995-2 gives such surfaces (see 'mu' at the top of this file):
+# what PartCAD will read when it takes a friction from a face's finish, which it
+# does not yet.
+finishes:
+  planed:
+    desc: >-
+      Planed: a face of surfaced (S4S) lumber, smooth and along the grain.
+      Static friction on another planed face, dry: 0.17 sliding along the
+      grain, 0.20 across it (EN 1995-2)
+    display: {roughness: 0.55, metallic: 0}
+  sawn:
+    desc: >-
+      Sawn: a saw cut - the end of a board cut to length, the edge of a panel
+      cut to size. Static friction on a sawn or a planed face, dry: 0.23
+      sliding along the grain, 0.30 across it (EN 1995-2)
+    display: {roughness: 0.9, metallic: 0}
+  sanded:
+    desc: >-
+      Sanded: the face of a sanded plywood panel. EN 1995-2 tabulates no
+      friction for it; a planed face's is the nearest it gives
+    display: {roughness: 0.65, metallic: 0}
+
 materials:
   #
   # Dimensional lumber, by the species group it is graded in
@@ -139,6 +208,7 @@ materials:
     # north and interior south), as The Wood Database gives it.
     density: {{ douglas_fir.density }}
     youngsModulus: {{ douglas_fir.modulus }}e+9 # Pa, 12.17 GPa (1,765,000 lbf/in^2)
+    mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
     color: ":douglas-fir"
     tags: [wood, softwood, lumber, structural]
 
@@ -153,6 +223,7 @@ materials:
     # Western hemlock, the group's principal species.
     density: {{ western_hemlock.density }}
     youngsModulus: {{ western_hemlock.modulus }}e+9 # Pa, 11.24 GPa (1,630,000 lbf/in^2)
+    mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
     color: ":hem-fir"
     tags: [wood, softwood, lumber, structural]
 
@@ -172,6 +243,7 @@ materials:
     #   https://www.wood-database.com/balsam-fir/     400 kg/m^3,  9.57 GPa
     density: {{ (spf | sum(attribute="density") / 3) | round(0) }}
     youngsModulus: {{ (spf | sum(attribute="modulus") / 3) | round(2) }}e+9 # Pa
+    mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
     color: ":spruce-pine-fir"
     tags: [wood, softwood, lumber, structural]
 
@@ -189,6 +261,7 @@ materials:
     # (https://www.wood-database.com/longleaf-pine/).
     density: {{ loblolly_pine.density }}
     youngsModulus: {{ loblolly_pine.modulus }}e+9 # Pa, 12.30 GPa (1,790,000 lbf/in^2)
+    mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
     color: ":southern-yellow-pine"
     tags: [wood, softwood, lumber, structural, treatable]
 
@@ -204,6 +277,7 @@ materials:
     # (450 kg/m^3, 9.24 GPa) and from the mean of the two (415, 8.41).
     density: {{ redwood_second_growth.density }}
     youngsModulus: {{ redwood_second_growth.modulus }}e+9 # Pa, 7.58 GPa (1,100,000 lbf/in^2)
+    mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
     color: ":redwood"
     tags: [wood, softwood, lumber, decay-resistant, outdoor]
 
@@ -217,6 +291,7 @@ materials:
     url: https://www.wood-database.com/western-red-cedar/
     density: {{ western_red_cedar.density }}
     youngsModulus: {{ western_red_cedar.modulus }}e+9 # Pa, 7.66 GPa (1,110,000 lbf/in^2)
+    mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
     color: ":western-red-cedar"
     tags: [wood, softwood, lumber, decay-resistant, outdoor]
 
@@ -229,6 +304,7 @@ materials:
     url: https://www.wood-database.com/ponderosa-pine/
     density: {{ ponderosa_pine.density }}
     youngsModulus: {{ ponderosa_pine.modulus }}e+9 # Pa, 8.90 GPa (1,290,000 lbf/in^2)
+    mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
     color: ":ponderosa-pine"
     tags: [wood, softwood, lumber]
 
@@ -242,6 +318,7 @@ materials:
     url: https://www.wood-database.com/eastern-white-pine/
     density: {{ eastern_white_pine.density }}
     youngsModulus: {{ eastern_white_pine.modulus }}e+9 # Pa, 8.55 GPa (1,240,000 lbf/in^2)
+    mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
     color: ":eastern-white-pine"
     tags: [wood, softwood, lumber]
 
@@ -255,9 +332,10 @@ materials:
       Plywood of southern yellow pine veneers, the common sheathing and
       sanded panel of the East and South.
     url: https://www.wood-database.com/loblolly-pine/
-    # Its veneers' density (southern-yellow-pine, above); no modulus: see the
-    # conventions at the top of this file.
-    density: {{ loblolly_pine.density }}
+    # A 23/32 in. sanded panel, as APA gives it: see the top of this file.
+    density: {{ plywood_density | round(0) | int }} # kg/m^3, 2.1 lb/ft^2 over 23/32 in.
+    youngsModulus: {{ "%.3e" | format(plywood_modulus) }} # Pa, bending along the face grain, as a solid panel
+    mu: {{ planed_mu }} # its sanded face, taken as planed timber: EN 1995-2 covers solid timber
     color: ":southern-yellow-pine"
     tags: [wood, softwood, plywood, panel]
 
@@ -268,7 +346,10 @@ materials:
       Plywood of Douglas fir veneers, the common sheathing and sanded panel of
       the West.
     url: https://www.wood-database.com/douglas-fir/
-    # Its veneers' density (douglas-fir-larch, above); no modulus.
-    density: {{ douglas_fir.density }}
+    # A 23/32 in. sanded panel, as APA gives it for every Group 1 face species:
+    # the same figures as southern yellow pine plywood's.
+    density: {{ plywood_density | round(0) | int }} # kg/m^3
+    youngsModulus: {{ "%.3e" | format(plywood_modulus) }} # Pa, bending along the face grain, as a solid panel
+    mu: {{ planed_mu }}
     color: ":douglas-fir"
     tags: [wood, softwood, plywood, panel]
