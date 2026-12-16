@@ -68,13 +68,18 @@ desc: Softwoods as dimensional lumber and plywood are sold in - the species grou
 #   Table 2, doi:10.3989/mc.2014.03913. A material states one number, and its
 #   surface as sold is planed, so it states the planed one; of the two
 #   directions the lower, since a simulation of wood is most often asked
-#   whether something holds. What a face is finished as is said by the
-#   finishes below, which state their own rows' figures the same way - 'mu',
-#   parallel to the grain, dry - to a PartCAD that reads a friction off a
-#   finish (the one after 0.10.98: a part given one as a whole grips with it,
-#   and a face given one grips with it in a simulation whose plugin applies
-#   friction face by face). An older PartCAD is not shown them, and reads the
-#   material's.
+#   whether something holds.
+#
+#   How a surface grips in each finish it can be given is each material's
+#   'friction:', along the grain and across it, from the same table, dry:
+#   planed 0.17 and 0.20, sawn 0.23 and 0.30. The finish says where the grain
+#   runs on each face, as its 'direction' (PartCAD's convention for a lay). The
+#   standard tabulates neither end grain nor a sanded face: a crosscut end is
+#   given the sawn figure across the grain both ways, since whatever way
+#   something slides on end grain it slides across the fibres, and a sanded
+#   panel face the planed figures, the nearest the standard gives. Both are
+#   for a PartCAD that reads them (the one after 0.10.98); an older one is
+#   shown neither, and reads 'mu'.
 #
 # * Plywood's figures are APA's - The Engineered Wood Association's Plywood
 #   Design Specification (Y510, 1997, as incorporated by reference in the US
@@ -120,10 +125,31 @@ desc: Softwoods as dimensional lumber and plywood are sold in - the species grou
 {% set plywood_modulus = apa_e * 6894.757 * apa_i_parallel / apa_thickness ** 3 %}  {# psi to Pa; I of a solid 12 in. wide strip is t^3 #}
 {# The design value of static friction, planed on planed, parallel to the grain, dry: EN 1995-2. #}
 {% set planed_mu = 0.17 %}
-{# And sawn on sawn or on planed: the same table. #}
-{% set sawn_mu = 0.23 %}
-{# Whether this PartCAD reads a friction off a finish: the release after 0.10.98. #}
-{% set finish_mu = partcad_version_at_least is defined and partcad_version_at_least("0.10.99") %}
+{# Whether this PartCAD reads how a material grips in each finish, and where a finish's lay runs: the release after 0.10.98. #}
+{% set lays = partcad_version_at_least is defined and partcad_version_at_least("0.10.99") %}
+{# EN 1995-2's design values of static friction, softwood on softwood, dry: along the grain and across it. #}
+{% set planed = {"along": 0.17, "across": 0.20} %}
+{% set sawn = {"along": 0.23, "across": 0.30} %}
+{# End grain: across the fibres whichever way; and a sanded face: planed, the nearest the standard gives. #}
+{% set crosscut = {"along": sawn.across, "across": sawn.across} %}
+{% set sanded = planed %}
+{# The finishes a board and a panel can be given, each with how it grips. #}
+{% set lumber_finishes = [("planed", planed), ("sawn", sawn), ("crosscut", crosscut)] %}
+{% set panel_finishes = [("sanded", sanded), ("sawn", sawn)] %}
+{% macro grips(finishes) %}
+{% if lays %}
+    friction:
+{% for name, figures in finishes %}
+      ":{{ name }}": {along: {{ figures.along }}, across: {{ figures.across }}}
+{% endfor %}
+{% endif %}
+{% endmacro %}
+{% macro lay() %}
+      direction:
+        type: float
+        desc: The angle of the grain on the face, in degrees, by PartCAD's convention for a finish's lay
+        default: 0
+{% endmacro %}
 {# Spruce-pine-fir is the mean of its three principal species. #}
 {% set spf = [white_spruce, lodgepole_pine, balsam_fir] %}
 
@@ -173,40 +199,54 @@ colors:
 
 # How a face of a board or a panel is made. Dimensional lumber is sold
 # surfaced on four sides (S4S): its long faces are planed, and its ends are
-# where it was cut to length, sawn - as is every end a part cut from it has. A
-# sanded panel's faces are sanded, and its edges sawn. The part says which face
-# is which (see //pub/std/imperial/dimensional-lumber).
+# crosscut, where it was cut to length - as is every end a part cut from it
+# has. A sanded panel's faces are sanded, and its edges sawn. The part says
+# which face is which, and which way the grain runs on it (see
+# //pub/std/imperial/dimensional-lumber).
 #
-# Each is drawn by a roughness that is a display, approximated, and quotes the
-# friction EN 1995-2 gives such surfaces (see 'mu' at the top of this file):
-# what PartCAD will read when it takes a friction from a face's finish, which it
-# does not yet.
+# Each is drawn by a roughness that is a display, approximated. How a surface
+# in each grips is its material's to say (see 'friction:' below, and the top of
+# this file).
 finishes:
   planed:
     desc: >-
-      Planed: a face of surfaced (S4S) lumber, smooth and along the grain.
-      Static friction on another planed face, dry: 0.17 sliding along the
-      grain, 0.20 across it (EN 1995-2)
+      Planed: a face of surfaced (S4S) lumber, smooth, the grain running along
+      it. Its 'direction' is the angle of the grain on the face
     display: {roughness: 0.55, metallic: 0}
-{% if finish_mu %}
-    mu: {{ planed_mu }}
+{% if lays %}
+    parameters:
+{{ lay() }}
 {% endif %}
   sawn:
     desc: >-
-      Sawn: a saw cut - the end of a board cut to length, the edge of a panel
-      cut to size. Static friction on a sawn or a planed face, dry: 0.23
-      sliding along the grain, 0.30 across it (EN 1995-2)
+      Sawn: a saw cut along the grain - the edge of a panel cut to size, a
+      board as it leaves the sawmill. Its 'direction' is the angle of the
+      grain on the face
     display: {roughness: 0.9, metallic: 0}
-{% if finish_mu %}
-    mu: {{ sawn_mu }}
+{% if lays %}
+    parameters:
+{{ lay() }}
 {% endif %}
+  crosscut:
+    desc: >-
+      Crosscut: the end of a board cut to length, across the grain, which runs
+      into the face. It has no lay: whatever way something slides on it, it
+      slides across the fibres
+    display: {roughness: 0.9, metallic: 0}
   sanded:
     desc: >-
-      Sanded: the face of a sanded plywood panel. EN 1995-2 tabulates no
-      friction for it; a planed face's is the nearest it gives
+      Sanded: the face of a sanded plywood panel. Its 'grit' is the last it was
+      sanded with, FEPA P; APA specifies none for a sanded panel, so 120 is a
+      name for "as it comes" rather than a figure of one. Its 'direction' is
+      the angle of the grain of the face veneer
     display: {roughness: 0.65, metallic: 0}
-{% if finish_mu %}
-    mu: {{ planed_mu }}
+{% if lays %}
+    parameters:
+      grit:
+        type: int
+        desc: The last grit the face was sanded with, FEPA P
+        default: 120
+{{ lay() }}
 {% endif %}
 
 materials:
@@ -226,6 +266,7 @@ materials:
     density: {{ douglas_fir.density }}
     youngsModulus: {{ douglas_fir.modulus }}e+9 # Pa, 12.17 GPa (1,765,000 lbf/in^2)
     mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
+{{ grips(lumber_finishes) }}
     color: ":douglas-fir"
     tags: [wood, softwood, lumber, structural]
 
@@ -241,6 +282,7 @@ materials:
     density: {{ western_hemlock.density }}
     youngsModulus: {{ western_hemlock.modulus }}e+9 # Pa, 11.24 GPa (1,630,000 lbf/in^2)
     mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
+{{ grips(lumber_finishes) }}
     color: ":hem-fir"
     tags: [wood, softwood, lumber, structural]
 
@@ -261,6 +303,7 @@ materials:
     density: {{ (spf | sum(attribute="density") / 3) | round(0) }}
     youngsModulus: {{ (spf | sum(attribute="modulus") / 3) | round(2) }}e+9 # Pa
     mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
+{{ grips(lumber_finishes) }}
     color: ":spruce-pine-fir"
     tags: [wood, softwood, lumber, structural]
 
@@ -279,6 +322,7 @@ materials:
     density: {{ loblolly_pine.density }}
     youngsModulus: {{ loblolly_pine.modulus }}e+9 # Pa, 12.30 GPa (1,790,000 lbf/in^2)
     mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
+{{ grips(lumber_finishes) }}
     color: ":southern-yellow-pine"
     tags: [wood, softwood, lumber, structural, treatable]
 
@@ -295,6 +339,7 @@ materials:
     density: {{ redwood_second_growth.density }}
     youngsModulus: {{ redwood_second_growth.modulus }}e+9 # Pa, 7.58 GPa (1,100,000 lbf/in^2)
     mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
+{{ grips(lumber_finishes) }}
     color: ":redwood"
     tags: [wood, softwood, lumber, decay-resistant, outdoor]
 
@@ -309,6 +354,7 @@ materials:
     density: {{ western_red_cedar.density }}
     youngsModulus: {{ western_red_cedar.modulus }}e+9 # Pa, 7.66 GPa (1,110,000 lbf/in^2)
     mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
+{{ grips(lumber_finishes) }}
     color: ":western-red-cedar"
     tags: [wood, softwood, lumber, decay-resistant, outdoor]
 
@@ -322,6 +368,7 @@ materials:
     density: {{ ponderosa_pine.density }}
     youngsModulus: {{ ponderosa_pine.modulus }}e+9 # Pa, 8.90 GPa (1,290,000 lbf/in^2)
     mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
+{{ grips(lumber_finishes) }}
     color: ":ponderosa-pine"
     tags: [wood, softwood, lumber]
 
@@ -336,6 +383,7 @@ materials:
     density: {{ eastern_white_pine.density }}
     youngsModulus: {{ eastern_white_pine.modulus }}e+9 # Pa, 8.55 GPa (1,240,000 lbf/in^2)
     mu: {{ planed_mu }} # planed on planed, parallel to the grain, dry: EN 1995-2 (see the top of this file)
+{{ grips(lumber_finishes) }}
     color: ":eastern-white-pine"
     tags: [wood, softwood, lumber]
 
@@ -353,6 +401,7 @@ materials:
     density: {{ plywood_density | round(0) | int }} # kg/m^3, 2.1 lb/ft^2 over 23/32 in.
     youngsModulus: {{ "%.3e" | format(plywood_modulus) }} # Pa, bending along the face grain, as a solid panel
     mu: {{ planed_mu }} # its sanded face, taken as planed timber: EN 1995-2 covers solid timber
+{{ grips(panel_finishes) }}
     color: ":southern-yellow-pine"
     tags: [wood, softwood, plywood, panel]
 
@@ -368,5 +417,6 @@ materials:
     density: {{ plywood_density | round(0) | int }} # kg/m^3
     youngsModulus: {{ "%.3e" | format(plywood_modulus) }} # Pa, bending along the face grain, as a solid panel
     mu: {{ planed_mu }}
+{{ grips(panel_finishes) }}
     color: ":douglas-fir"
     tags: [wood, softwood, plywood, panel]
