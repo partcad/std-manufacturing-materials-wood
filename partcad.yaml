@@ -69,8 +69,12 @@ desc: Softwoods as dimensional lumber and plywood are sold in - the species grou
 #   surface as sold is planed, so it states the planed one; of the two
 #   directions the lower, since a simulation of wood is most often asked
 #   whether something holds. What a face is finished as is said by the
-#   finishes below, which quote their own rows; PartCAD reads a friction from a
-#   part's material and not yet from its faces' finishes.
+#   finishes below, which state their own rows' figures the same way - 'mu',
+#   parallel to the grain, dry - to a PartCAD that reads a friction off a
+#   finish (the one after 0.10.98: a part given one as a whole grips with it,
+#   and a face given one grips with it in a simulation whose plugin applies
+#   friction face by face). An older PartCAD is not shown them, and reads the
+#   material's.
 #
 # * Plywood's figures are APA's - The Engineered Wood Association's Plywood
 #   Design Specification (Y510, 1997, as incorporated by reference in the US
@@ -116,6 +120,10 @@ desc: Softwoods as dimensional lumber and plywood are sold in - the species grou
 {% set plywood_modulus = apa_e * 6894.757 * apa_i_parallel / apa_thickness ** 3 %}  {# psi to Pa; I of a solid 12 in. wide strip is t^3 #}
 {# The design value of static friction, planed on planed, parallel to the grain, dry: EN 1995-2. #}
 {% set planed_mu = 0.17 %}
+{# And sawn on sawn or on planed: the same table. #}
+{% set sawn_mu = 0.23 %}
+{# Whether this PartCAD reads a friction off a finish: the release after 0.10.98. #}
+{% set finish_mu = partcad_version_at_least is defined and partcad_version_at_least("0.10.99") %}
 {# Spruce-pine-fir is the mean of its three principal species. #}
 {% set spf = [white_spruce, lodgepole_pine, balsam_fir] %}
 
@@ -180,17 +188,26 @@ finishes:
       Static friction on another planed face, dry: 0.17 sliding along the
       grain, 0.20 across it (EN 1995-2)
     display: {roughness: 0.55, metallic: 0}
+{% if finish_mu %}
+    mu: {{ planed_mu }}
+{% endif %}
   sawn:
     desc: >-
       Sawn: a saw cut - the end of a board cut to length, the edge of a panel
       cut to size. Static friction on a sawn or a planed face, dry: 0.23
       sliding along the grain, 0.30 across it (EN 1995-2)
     display: {roughness: 0.9, metallic: 0}
+{% if finish_mu %}
+    mu: {{ sawn_mu }}
+{% endif %}
   sanded:
     desc: >-
       Sanded: the face of a sanded plywood panel. EN 1995-2 tabulates no
       friction for it; a planed face's is the nearest it gives
     display: {roughness: 0.65, metallic: 0}
+{% if finish_mu %}
+    mu: {{ planed_mu }}
+{% endif %}
 
 materials:
   #
