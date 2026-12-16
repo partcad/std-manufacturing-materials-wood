@@ -78,7 +78,7 @@ desc: Softwoods as dimensional lumber and plywood are sold in - the species grou
 #   given the sawn figure across the grain both ways, since whatever way
 #   something slides on end grain it slides across the fibres, and a sanded
 #   panel face the planed figures, the nearest the standard gives. Both are
-#   for a PartCAD that reads them (the one after 0.10.98); an older one is
+#   for a PartCAD that reads them (0.10.100 and later); an older one is
 #   shown neither, and reads 'mu'.
 #
 # * Plywood's figures are APA's - The Engineered Wood Association's Plywood
@@ -125,8 +125,8 @@ desc: Softwoods as dimensional lumber and plywood are sold in - the species grou
 {% set plywood_modulus = apa_e * 6894.757 * apa_i_parallel / apa_thickness ** 3 %}  {# psi to Pa; I of a solid 12 in. wide strip is t^3 #}
 {# The design value of static friction, planed on planed, parallel to the grain, dry: EN 1995-2. #}
 {% set planed_mu = 0.17 %}
-{# Whether this PartCAD reads how a material grips in each finish, and where a finish's lay runs: the release after 0.10.98. #}
-{% set lays = partcad_version_at_least is defined and partcad_version_at_least("0.10.99") %}
+{# Whether this PartCAD reads how a material grips in each finish, and where a finish's lay runs: 0.10.100 and later. #}
+{% set lays = partcad_version_at_least is defined and partcad_version_at_least("0.10.100") %}
 {# EN 1995-2's design values of static friction, softwood on softwood, dry: along the grain and across it. #}
 {% set planed = {"along": 0.17, "across": 0.20} %}
 {% set sawn = {"along": 0.23, "across": 0.30} %}
